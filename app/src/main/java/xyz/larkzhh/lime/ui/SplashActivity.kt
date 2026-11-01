@@ -38,7 +38,7 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.rememberLottieComposition
 import kotlinx.coroutines.delay
 
-import xyz.larkzhh.lime.core.designsystem.R as DesignSystemR
+import xyz.larkzhh.lime.core.R as DesignSystemR
 import xyz.larkzhh.lime.core.theme.AppLimeTheme
 import xyz.larkzhh.lime.core.theme.AppSplashAnim
 import xyz.larkzhh.lime.util.system.findActivity

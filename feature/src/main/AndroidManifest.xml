@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- 桌面搜索小组件（原 feature:widget） -->
+        <receiver
+            android:name="xyz.larkzhh.lime.ui.widget.SearchWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_search_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/lime_search_widget_info" />
+        </receiver>
+        <!-- UCrop 裁剪（原 feature:profile） -->
+        <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.UCrop.Fullscreen"
+            tools:ignore="LockedOrientationActivity" />
+        <!-- 后台播放服务（原 feature:video） -->
+        <service
+            android:name="xyz.larkzhh.lime.ui.video.player.PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>

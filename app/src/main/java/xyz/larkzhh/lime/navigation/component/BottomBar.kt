@@ -1,5 +1,5 @@
 package xyz.larkzhh.lime.navigation.component
-import xyz.larkzhh.lime.core.designsystem.R as DesignSystemR
+import xyz.larkzhh.lime.core.R as DesignSystemR
 import xyz.larkzhh.lime.navigation.route.Screen
 
 import androidx.compose.animation.core.spring

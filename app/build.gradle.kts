@@ -79,37 +79,8 @@ android {
 }
 
 dependencies {
-    implementation(project(":core:designsystem"))
-    implementation(project(":core:ui"))
-    implementation(project(":core:model"))
-    implementation(project(":core:domain"))
-    implementation(project(":core:common"))
-    implementation(project(":core:data"))
-    implementation(project(":core:navigation"))
-    implementation(project(":core:work"))
-    implementation(project(":core:theme"))
-    implementation(project(":core:notification"))
-    implementation(project(":feature:auth"))
-    implementation(project(":feature:friend"))
-    implementation(project(":feature:about"))
-    implementation(project(":feature:group"))
-    implementation(project(":feature:publish"))
-    implementation(project(":feature:im"))
-    implementation(project(":feature:follow"))
-    implementation(project(":feature:profile"))
-    implementation(project(":feature:home"))
-    implementation(project(":feature:message"))
-    implementation(project(":feature:qrscan"))
-    implementation(project(":feature:translate"))
-    implementation(project(":feature:speech"))
-    implementation(project(":feature:detail"))
-    implementation(project(":feature:comment"))
-    implementation(project(":feature:settings"))
-    implementation(project(":feature:ai"))
-    implementation(project(":feature:draft"))
-    implementation(project(":feature:widget"))
-    implementation(project(":feature:search"))
-    implementation(project(":feature:video"))
+    implementation(project(":core"))
+    implementation(project(":feature"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -119,6 +90,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.paging.compose)
+    implementation(libs.androidx.compose.ui.tooling.preview)
 
     // Navigation
     implementation(libs.androidx.navigation.compose)
@@ -158,14 +132,16 @@ dependencies {
     runtimeOnly(libs.kotlinx.coroutines.android)
 
     // ML Kit
-    runtimeOnly(libs.mlkit.translate)
-    runtimeOnly(libs.mlkit.barcode.scanning)
+    implementation(libs.mlkit.translate)
+    implementation(libs.mlkit.barcode.scanning)
 
     // 端侧语音识别（语音转文字）
     runtimeOnly(libs.vosk.android)
 
     // CameraX
-    runtimeOnly(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     runtimeOnly(libs.androidx.camera.camera2)
 
     // Lottie Compose
@@ -177,12 +153,20 @@ dependencies {
     // Media3 ExoPlayer
     implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.session)
+    implementation(libs.androidx.media3.exoplayer)
+
+    // 发布 / 编辑 / 翻译 / 视频用到的第三方组件
+    implementation(libs.ucrop)
+    implementation(libs.telephoto.zoomable.image.coil3)
+    implementation(libs.reorderable)
+    implementation(libs.compose.danmaku)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Permissions
     implementation(libs.accompanist.permissions)
 
     // WorkManager
-    runtimeOnly(libs.androidx.work.runtime)
+    implementation(libs.androidx.work.runtime)
 
     // Toast
     implementation(libs.toasty)
@@ -193,6 +177,7 @@ dependencies {
     // Widget
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.appwidget.preview)
+    implementation(libs.androidx.glance.preview)
 
     // 腾讯云 IM
     runtimeOnly(libs.tencent.imsdk.plus)
