@@ -2,7 +2,8 @@ package xyz.larkzhh.lime.data.network.notification
 
 import com.google.gson.Gson
 import kotlinx.coroutines.flow.Flow
-import okhttp3.OkHttpClient
+import okhttp3.Call
+import xyz.larkzhh.lime.data.local.TokenStorage
 import xyz.larkzhh.lime.data.network.model.NotificationListResponse
 import xyz.larkzhh.lime.data.network.model.UnreadCountData
 import xyz.larkzhh.lime.data.network.notificationUnreadFlow
@@ -17,8 +18,9 @@ import javax.inject.Singleton
 class NotificationRemoteDataSource @Inject constructor(
     private val apiService: NotificationApi,
     @Named("base_url") private val baseUrl: String,
-    @Named("sse") private val sseClient: OkHttpClient,
+    @Named("sse") private val sseClient: Call.Factory,
     private val gson: Gson,
+    private val tokenStorage: TokenStorage,
 ) {
 
     /// 通知列表
@@ -71,5 +73,6 @@ class NotificationRemoteDataSource @Inject constructor(
             client = sseClient,
             url = "${baseUrl}api/notifications/subscribe",
             gson = gson,
+            sessions = tokenStorage.sessions,
         )
 }

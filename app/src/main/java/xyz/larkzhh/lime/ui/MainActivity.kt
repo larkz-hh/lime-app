@@ -23,6 +23,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.larkzhh.lime.data.local.TokenStorage
+import xyz.larkzhh.lime.data.local.AccountSession
+import xyz.larkzhh.lime.ui.profile.state.AuthorProfileStore
+import xyz.larkzhh.lime.ui.profile.state.ProfileLayoutStore
+import xyz.larkzhh.lime.navigation.state.PendingChatStore
+import xyz.larkzhh.lime.navigation.state.PendingNoteEdit
 import xyz.larkzhh.lime.data.notification.NotificationCenter
 import xyz.larkzhh.lime.data.notification.NotificationService
 import javax.inject.Inject
@@ -54,7 +59,8 @@ class MainActivity : ComponentActivity() {
     lateinit var tokenStorage: TokenStorage
 
     /// 上次账号 id
-    private var lastSeenUserId: Long? = null
+    private var lastSeenSession: AccountSession? = null
+    private var resetAccountState = false
 
     /// 快捷入口
     private val shortcutAction = mutableStateOf<String?>(null)
@@ -77,14 +83,22 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 var startJob: Job? = null
-                tokenStorage.currentUserIdFlow.collect { uid ->
-                    if (lastSeenUserId != null && lastSeenUserId != uid) {
+                tokenStorage.sessions.changes.collect { session ->
+                    if (lastSeenSession != null && lastSeenSession != session) {
+                        // recreate 默认保留 ViewModelStore，必须先释放旧账号页面及其任务
+                        viewModelStore.clear()
+                        AuthorProfileStore.clear()
+                        ProfileLayoutStore.clear()
+                        PendingChatStore.askAiNote = null
+                        PendingChatStore.askAiText = null
+                        PendingNoteEdit.noteId = null
+                        PendingNoteEdit.isVideo = false
+                        resetAccountState = true
                         recreate()
-                    } else {
-                        lastSeenUserId = uid
                     }
+                    lastSeenSession = session
                     startJob?.cancel()// 避免重复排队
-                    if (uid != null) {
+                    if (session.userId != null) {
                         startJob = launch {
                             delay(1000L.milliseconds)
                             if (tokenStorage.isLoggedIn()) {
@@ -146,6 +160,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         resolveShortcut(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // 账号切换重建时不恢复上一个账号的导航栈、输入内容和页面状态
+        if (resetAccountState) outState.clear()
     }
 
     private fun resolveShortcut(intent: Intent?) {

@@ -5,6 +5,13 @@ plugins {
 
 android {
     namespace = "xyz.larkzhh.lime.core"
+    defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
@@ -68,4 +75,10 @@ dependencies {
     // 后台任务 / 桌面角标
     implementation(libs.androidx.work.runtime)
     implementation(libs.shortcut.badger)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

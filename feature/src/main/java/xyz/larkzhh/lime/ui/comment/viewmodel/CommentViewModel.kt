@@ -19,6 +19,7 @@ import xyz.larkzhh.lime.domain.repository.CommentRepository
 import xyz.larkzhh.lime.domain.repository.UserRepository
 import android.net.Uri
 import java.io.File
+import xyz.larkzhh.lime.data.local.TokenStorage
 import javax.inject.Inject
 import xyz.larkzhh.lime.feature.R
 
@@ -77,7 +78,10 @@ class CommentViewModel @Inject constructor(
     private val commentRepository: CommentRepository,
     private val userRepository: UserRepository,
     private val eventBus: NoteEventBus,
+    tokenStorage: TokenStorage,
 ) : ViewModel() {
+
+    private val accountScope = tokenStorage.sessions.scope(viewModelScope)
 
     private val _uiState = MutableStateFlow(CommentUiState())
     val uiState = _uiState.asStateFlow()
@@ -108,7 +112,7 @@ class CommentViewModel @Inject constructor(
     fun loadComments(refresh: Boolean = false) {
         val state = _uiState.value
         if (!refresh && (!state.hasMore || state.isLoadingMore)) return
-        viewModelScope.launch {
+        accountScope.launch {
             if (refresh) {
                 _uiState.update { it.copy(isLoading = true, error = null) }
             } else {
@@ -174,7 +178,7 @@ class CommentViewModel @Inject constructor(
         val target = _uiState.value.replyTarget
         val targetNoteId = noteId// 锁定评论归属的笔记
         _uiState.update { it.copy(isSubmitting = true) }
-        viewModelScope.launch {
+        accountScope.launch {
             // 上传图片
             val uploadedUrls = mutableListOf<String>()
             for (uri in images) {
@@ -269,7 +273,7 @@ class CommentViewModel @Inject constructor(
         val existing = _uiState.value.expandedReplies[commentId]
         if (existing?.isLoading == true) return
         if (existing != null && !existing.hasMore) return
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.update { s ->
                 s.copy(expandedReplies = s.expandedReplies + (commentId to (existing ?: ExpandedRepliesState()).copy(isLoading = true)))
             }
@@ -317,7 +321,7 @@ class CommentViewModel @Inject constructor(
     /// 点赞评论
     fun toggleCommentLike(commentId: Long) {
         val comment = _uiState.value.comments.find { it.id == commentId } ?: return
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.update { s ->
                 s.copy(comments = s.comments.map { c ->
                     if (c.id == commentId) c.copy(
@@ -341,7 +345,7 @@ class CommentViewModel @Inject constructor(
     /// 点赞回复
     fun toggleReplyLike(commentId: Long, replyId: Long) {
         val reply = _uiState.value.expandedReplies[commentId]?.replies?.find { it.id == replyId } ?: return
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.update { s ->
                 val existing = s.expandedReplies[commentId] ?: return@update s
                 s.copy(expandedReplies = s.expandedReplies + (commentId to existing.copy(
@@ -433,7 +437,7 @@ class CommentViewModel @Inject constructor(
             comments = s.comments.filter { c -> c.id != commentId },
             commentCountDelta = s.commentCountDelta + delta,
         ) }
-        viewModelScope.launch {
+        accountScope.launch {
             commentRepository.deleteComment(commentId)
                 .onSuccess { eventBus.emit(NoteEvent.CommentCountChanged(targetNoteId, delta)) }
                 .onFailure { _uiState.update { backup } }
@@ -461,7 +465,7 @@ class CommentViewModel @Inject constructor(
                 commentCountDelta = s.commentCountDelta - 1,
             )
         }
-        viewModelScope.launch {
+        accountScope.launch {
             commentRepository.deleteComment(replyId)
                 .onSuccess { eventBus.emit(NoteEvent.CommentCountChanged(targetNoteId, -1)) }
                 .onFailure { _uiState.update { backup } }

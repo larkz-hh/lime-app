@@ -11,6 +11,7 @@ import xyz.larkzhh.lime.domain.model.ChatRole
 import xyz.larkzhh.lime.domain.model.ChatStreamEvent
 import xyz.larkzhh.lime.domain.repository.ChatRepository
 import xyz.larkzhh.lime.domain.repository.NoteRepository
+import xyz.larkzhh.lime.data.local.TokenStorage
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,6 +29,7 @@ sealed interface ChatSendState {
 class ChatSendEngine @Inject constructor(
     private val chatRepository: ChatRepository,
     private val noteRepository: NoteRepository,
+    private val tokenStorage: TokenStorage,
 ) {
 
     suspend fun send(
@@ -40,7 +42,7 @@ class ChatSendEngine @Inject constructor(
         search: Boolean? = null,
         model: String?,
         onState: suspend (ChatSendState) -> Unit = {},
-    ): Result<String> {
+    ): Result<String> = tokenStorage.sessions.withSession {
         val serverText = displayText.ifBlank { "请帮我看看这张图片" }// 无文字
         // 标记发送中
         chatRepository.updateMessageStatus(userMessageLocalId, ChatMessageStatus.SENDING)
@@ -54,7 +56,7 @@ class ChatSendEngine @Inject constructor(
                 if (url == null) {
                     chatRepository.updateMessageStatus(userMessageLocalId, ChatMessageStatus.FAILED)
                     onState(ChatSendState.Idle)
-                    return Result.failure(IllegalStateException("图片上传失败，请重试"))
+                    return@withSession Result.failure(IllegalStateException("图片上传失败，请重试"))
                 }
                 uploadedUrls += url
             }
@@ -126,13 +128,13 @@ class ChatSendEngine @Inject constructor(
                         updateTime = System.currentTimeMillis(),
                     )
                 )
-                return Result.success(conversationId)
+                return@withSession Result.success(conversationId)
             } else {
                 chatRepository.updateMessage(
                     assistantLocalId, null, buffer.toString(), ChatMessageStatus.FAILED
                 )
                 chatRepository.updateMessageStatus(userMessageLocalId, ChatMessageStatus.FAILED)
-                return Result.failure(IllegalStateException(streamError ?: "生成失败，请重试"))
+                return@withSession Result.failure(IllegalStateException(streamError ?: "生成失败，请重试"))
             }
         } catch (ce: CancellationException) {
             // 流式阶段被停止、取消
@@ -154,7 +156,7 @@ class ChatSendEngine @Inject constructor(
                 }
                 chatRepository.updateMessageStatus(userMessageLocalId, ChatMessageStatus.FAILED)
             }
-            return Result.failure(e)
+            return@withSession Result.failure(e)
         } finally {
             onState(ChatSendState.Idle)
         }

@@ -14,7 +14,7 @@ class UserPreferences @Inject constructor(
 ) {
 
     private fun key(name: String): String {
-        val uid = tokenStorage.currentUserId
+        val uid = tokenStorage.sessions.capture().userId
         return if (uid != null) "pref_${uid}_$name" else "pref_$name"
     }
 

@@ -32,6 +32,12 @@ interface ChatDao {
     @Upsert
     suspend fun upsertConversations(conversations: List<ConversationEntity>)
 
+    @Transaction
+    suspend fun replaceConversations(conversations: List<ConversationEntity>) {
+        deleteAllConversations()
+        upsertConversations(conversations)
+    }
+
     /// 删除会话
     @Query("DELETE FROM ai_conversations")
     suspend fun deleteAllConversations()

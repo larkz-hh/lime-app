@@ -18,7 +18,7 @@ class SearchHistoryStorage @Inject constructor(
 
     private val caches = mutableMapOf<Long?, MutableList<String>>()
 
-    private fun cacheKey(): Long? = tokenStorage.currentUserId
+    private fun cacheKey(): Long? = tokenStorage.sessions.capture().userId
 
     private fun history(): MutableList<String> {
         val key = cacheKey()

@@ -11,12 +11,13 @@ import kotlin.math.roundToLong
 /**
  * App 缓存管理器
  *
- * - Room 数据库文件（AI 聊天、信息流、笔记详情、通知缓存）
+ * - Room 中的信息流、笔记详情、通知等可恢复缓存表
  * - 应用 cacheDir（图片加载缓存、网络缓存、临时文件等）
  *
  * 保留：
  * - MMKV（登录态 Token、用户偏好、搜索历史等）
  * - IM SDK 自身数据
+ * - AI 聊天记录、本地待发送消息和迁移记录
  */
 @Singleton
 class AppCacheManager @Inject constructor(
@@ -24,16 +25,12 @@ class AppCacheManager @Inject constructor(
     private val userDatabases: UserDatabases,
 ) {
 
-    // 数据库目录
-    private val databaseDir: File
-        get() = context.getDatabasePath("placeholder.db").parentFile ?: context.filesDir
-
     /// 统计当前可清理缓存字节数
-    fun cacheSizeBytes(): Long =
-        sizeOf(databaseDir) + sizeOf(context.cacheDir)
+    suspend fun cacheSizeBytes(): Long =
+        userDatabases.recoverableCacheBytes() + sizeOf(context.cacheDir)
 
     /// 缓存大小文案
-    fun cacheSizeLabel(): String {
+    suspend fun cacheSizeLabel(): String {
         val bytes = cacheSizeBytes()
         val mb = bytes / (1024.0 * 1024.0)
         val gb = bytes / (1024.0 * 1024.0 * 1024.0)
@@ -47,11 +44,9 @@ class AppCacheManager @Inject constructor(
     }
 
     /// 清空可恢复缓存
-    fun clearCache() {
-        // 关闭 Room 实例
-        userDatabases.closeAll()
-        deleteRecursively(databaseDir)
-        deleteRecursively(context.cacheDir)
+    suspend fun clearCache() {
+        userDatabases.clearRecoverableCaches()
+        context.cacheDir.listFiles()?.forEach { deleteRecursively(it) }
     }
 
     /// 递归统计文件或目录占用的总字节数

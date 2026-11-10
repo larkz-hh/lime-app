@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import xyz.larkzhh.lime.data.local.TokenStorage
 import xyz.larkzhh.lime.data.local.UserDatabases
 import xyz.larkzhh.lime.data.mapper.toData
@@ -26,9 +27,10 @@ class NotificationLocalDataSource @Inject constructor(
     /// 观察全部通知
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeAll(): Flow<List<NotificationData>> =
-        tokenStorage.currentUserIdFlow.flatMapLatest { uid ->
-            userDatabases.notificationDaoFor(uid).observeAll()
+        tokenStorage.sessions.changes.flatMapLatest { session ->
+            userDatabases.notificationDaoFor(session.userId).observeAll()
                 .map { list -> list.map { it.toData() } }
+                .onStart { emit(emptyList()) }
         }
 
     /// 按类型列表批量标记已读

@@ -10,6 +10,8 @@ import androidx.paging.map
 import com.google.gson.Gson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -28,6 +30,7 @@ import xyz.larkzhh.lime.data.network.model.NoteDetailData
 import xyz.larkzhh.lime.data.network.note.NoteRemoteDataSource
 import xyz.larkzhh.lime.domain.repository.NoteRepository
 import xyz.larkzhh.lime.util.media.ImageCompressor
+import xyz.larkzhh.lime.data.local.TokenStorage
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,6 +44,7 @@ class NoteRepositoryImpl @Inject constructor(
     private val noteCacheLocalDataSource: NoteCacheLocalDataSource,
     private val noteRemoteDataSource: NoteRemoteDataSource,
     private val gson: Gson,
+    private val tokenStorage: TokenStorage,
 ) : NoteRepository {
 
     /// 上传笔记图片
@@ -123,11 +127,12 @@ class NoteRepositoryImpl @Inject constructor(
         else map { it.copy(items = it.items.filter { item -> item.noteType == noteType }) }
 
     /// 游标信息流构造
-    @OptIn(ExperimentalPagingApi::class)
+    @OptIn(ExperimentalPagingApi::class, ExperimentalCoroutinesApi::class)
     private fun feedPager(
         feedKey: String,
         fetch: suspend (cursor: Long?) -> Result<FeedResponse>,
-    ): Flow<PagingData<FeedItem>> =
+    ): Flow<PagingData<FeedItem>> = tokenStorage.sessions.changes.flatMapLatest { session ->
+        val accountLocal = feedLocalDataSource.forSession(session)
         Pager(
             config = PagingConfig(
                 pageSize = FEED_PAGE_SIZE,
@@ -136,14 +141,17 @@ class NoteRepositoryImpl @Inject constructor(
             ),
             remoteMediator = FeedRemoteMediator(
                 feedKey = feedKey,
-                local = feedLocalDataSource,
+                local = accountLocal,
+                tokenStorage = tokenStorage,
+                session = session,
                 gson = gson,
                 fetch = fetch,
             ),
-            pagingSourceFactory = { feedLocalDataSource.pagingSource(feedKey) },
+            pagingSourceFactory = { accountLocal.pagingSource(feedKey) },
         ).flow.map { pagingData ->
             pagingData.map { gson.fromJson(it.json, FeedItem::class.java) }
         }
+    }
 
     /// 获取视频信息流
     override suspend fun getVideoFeed(
@@ -167,10 +175,10 @@ class NoteRepositoryImpl @Inject constructor(
     override suspend fun unfavoriteNote(id: Long): Result<Unit> = noteRemoteDataSource.unfavoriteNote(id)
 
     /// 获取笔记详情
-    override suspend fun getNoteDetail(id: Long, noView: Boolean): Result<NoteDetailData> {
+    override suspend fun getNoteDetail(id: Long, noView: Boolean): Result<NoteDetailData> = tokenStorage.sessions.withSession {
         val result = noteRemoteDataSource.getNoteDetail(id, noView)
         result.getOrNull()?.let { note -> noteCacheLocalDataSource.saveNoteDetail(id, note) }
-        return result
+        return@withSession result
     }
 
     /// 读取本地缓存的笔记详情
@@ -206,10 +214,10 @@ class NoteRepositoryImpl @Inject constructor(
         imageUrls: List<String>,
         coverSize: ImageSize?,
         status: Int,
-    ): Result<Unit> {
+    ): Result<Unit> = tokenStorage.sessions.withSession {
         val result = noteRemoteDataSource.updateNote(id, title, content, imageUrls, coverSize, status)
         if (result.isSuccess) refreshNoteCachesAfterEdit(id)// 同步本地缓存快照
-        return result
+        return@withSession result
     }
 
     /// 编辑视频笔记
@@ -225,13 +233,13 @@ class NoteRepositoryImpl @Inject constructor(
         coverWidth: Int?,
         coverHeight: Int?,
         status: Int,
-    ): Result<Unit> {
+    ): Result<Unit> = tokenStorage.sessions.withSession {
         val result = noteRemoteDataSource.updateVideoNote(
             id, title, content, videoUrl, durationMs, width, height,
             coverUrl, coverWidth, coverHeight, status,
         )
         if (result.isSuccess) refreshNoteCachesAfterEdit(id)// 同步本地缓存快照
-        return result
+        return@withSession result
     }
 
     /// 编辑保存成功后刷新本地缓存
@@ -262,7 +270,7 @@ class NoteRepositoryImpl @Inject constructor(
     }
 
     /// 删除笔记
-    override suspend fun deleteNote(id: Long): Result<Unit> {
+    override suspend fun deleteNote(id: Long): Result<Unit> = tokenStorage.sessions.withSession {
         val result = noteRemoteDataSource.deleteNote(id)
         result.onSuccess {
             runCatching {
@@ -270,7 +278,7 @@ class NoteRepositoryImpl @Inject constructor(
                 feedLocalDataSource.deleteByNoteId(id)
             }
         }
-        return result
+        return@withSession result
     }
 
     /// 发布视频笔记

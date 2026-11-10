@@ -7,6 +7,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -18,6 +20,8 @@ import xyz.larkzhh.lime.data.network.notification.NotificationRemoteDataSource
 import xyz.larkzhh.lime.domain.model.NotificationCategory
 import xyz.larkzhh.lime.domain.model.typeParam
 import xyz.larkzhh.lime.domain.repository.NotificationRepository
+import xyz.larkzhh.lime.data.local.TokenStorage
+import xyz.larkzhh.lime.data.local.AccountSession
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,21 +32,27 @@ import javax.inject.Singleton
 class NotificationRepositoryImpl @Inject constructor(
     private val remote: NotificationRemoteDataSource,
     private val local: NotificationLocalDataSource,
+    private val tokenStorage: TokenStorage,
 ) : NotificationRepository {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var sseJob: Job? = null
 
-    /// 服务端分组未读数
-    private val _unread = MutableStateFlow(UnreadCountData())
+    private data class SessionUnread(val session: AccountSession, val data: UnreadCountData)
 
-    /// 服务端总未读数
-    override val totalUnread: StateFlow<Int> = _unread
+    private val unread =
+        MutableStateFlow(SessionUnread(tokenStorage.sessions.current, UnreadCountData()))
+
+    // 账号变化立刻将上个会话的计数视为 0；迟到更新不能进入当前账号的状态
+    private val currentUnread = combine(tokenStorage.sessions.changes, unread) { session, value ->
+        if (session == value.session) value.data else UnreadCountData()
+    }
+
+    override val totalUnread: StateFlow<Int> = currentUnread
         .map { it.total }
         .stateIn(scope, SharingStarted.Eagerly, 0)
 
-    /// 各入口未读数
-    override val unreadByCategory: StateFlow<Map<NotificationCategory, Int>> = _unread
+    override val unreadByCategory: StateFlow<Map<NotificationCategory, Int>> = currentUnread
         .map { data ->
             mapOf(
                 NotificationCategory.LikesFavorites to data.likeFav,
@@ -57,62 +67,80 @@ class NotificationRepositoryImpl @Inject constructor(
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /// 拉取分组未读数
-    override suspend fun refresh(): Result<Unit> = runCatching {
-        refreshUnread()
+    override suspend fun refresh(): Result<Unit> = tokenStorage.sessions.withSession {
+        runCatching {
+            refreshUnread()
+        }
     }
 
     /// 分页拉取通知列表
-    override suspend fun loadPage(cursor: Long?, size: Int, type: String?): Result<NotificationListResponse> = runCatching {
-        val data = remote.getNotifications(cursor, size, type).getOrThrow()
-        local.upsert(data.items)
-        data
+    override suspend fun loadPage(
+        cursor: Long?,
+        size: Int,
+        type: String?
+    ): Result<NotificationListResponse> = tokenStorage.sessions.withSession {
+        runCatching {
+            val data = remote.getNotifications(cursor, size, type).getOrThrow()
+            local.upsert(data.items)
+            data
+        }
     }
 
     /// 标记单条已读
-    override suspend fun markRead(id: Long): Result<Unit> {
+    override suspend fun markRead(id: Long): Result<Unit> = tokenStorage.sessions.withSession {
         runCatching { local.markRead(id) }
         val result = remote.markRead(id)
         refreshUnread()
-        return result
+        return@withSession result
     }
 
     /// 标记已读
-    override suspend fun markAllRead(category: NotificationCategory?): Result<Unit> {
-        if (category == null) {
-            // 全部信箱已读
-            runCatching { local.markAllRead() }
-            remote.markAllRead(type = null)
-        } else {
-            // 清空当前信箱
-            runCatching { local.markAllReadByTypes(category.types.map { it.code }) }
-            remote.markAllRead(type = category.typeParam)
+    override suspend fun markAllRead(category: NotificationCategory?): Result<Unit> =
+        tokenStorage.sessions.withSession {
+            if (category == null) {
+                // 全部信箱已读
+                runCatching { local.markAllRead() }
+                remote.markAllRead(type = null)
+            } else {
+                // 清空当前信箱
+                runCatching { local.markAllReadByTypes(category.types.map { it.code }) }
+                remote.markAllRead(type = category.typeParam)
+            }
+            refreshUnread()
+            return@withSession Result.success(Unit)
         }
-        refreshUnread()
-        return Result.success(Unit)
-    }
 
     /// 删除单条
-    override suspend fun delete(id: Long): Result<Unit> {
+    override suspend fun delete(id: Long): Result<Unit> = tokenStorage.sessions.withSession {
         runCatching { local.delete(id) }
         val result = remote.delete(id)
         refreshUnread()
-        return result
+        return@withSession result
     }
 
     /// 清空全部
-    override suspend fun clearAll(): Result<Unit> {
+    override suspend fun clearAll(): Result<Unit> = tokenStorage.sessions.withSession {
         runCatching { local.clearAll() }
         val result = remote.clearAll()
         refreshUnread()
-        return result
+        return@withSession result
     }
 
     /// 订阅 SSE 实时未读数推送
     override fun startSse() {
         if (sseJob?.isActive == true) return
         sseJob = scope.launch {
-            remote.unreadStream().collect { unread ->
-                _unread.value = unread
+            tokenStorage.sessions.changes.collectLatest { session ->
+                if (session.userId != null) {
+                    tokenStorage.sessions.withSession(session) {
+                        remote.unreadStream().collect { unread ->
+                            synchronized(tokenStorage) {
+                                if (tokenStorage.sessions.isCurrent(session)) this@NotificationRepositoryImpl.unread.value =
+                                    SessionUnread(session, unread)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -125,6 +153,12 @@ class NotificationRepositoryImpl @Inject constructor(
 
     /// 拉取分组未读数并更新内存
     private suspend fun refreshUnread() {
-        remote.getUnreadCount().onSuccess { _unread.value = it }
+        val session = tokenStorage.sessions.capture()
+        remote.getUnreadCount().onSuccess { unread ->
+            synchronized(tokenStorage) {
+                if (tokenStorage.sessions.isCurrent(session)) this@NotificationRepositoryImpl.unread.value =
+                    SessionUnread(session, unread)
+            }
+        }
     }
 }

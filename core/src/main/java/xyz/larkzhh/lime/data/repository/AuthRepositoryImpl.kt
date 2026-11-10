@@ -29,10 +29,13 @@ class AuthRepositoryImpl @Inject constructor(
 
     /// 用户登录
     override suspend fun login(email: String, password: String?, code: String?): Result<TokenData> = runCatching {
-        val response = apiService.login(LoginRequest(email = email, password = password, code = code))
+        val session = tokenStorage.sessions.capture()
+        val response = tokenStorage.sessions.withSession(session) {
+            apiService.login(LoginRequest(email = email, password = password, code = code))
+        }
         val data = response.data
         check(response.code == 200 && data != null) { response.message }
-        tokenStorage.saveTokens(data.accessToken, data.refreshToken, data.expiresIn)
+        check(tokenStorage.saveTokensIfCurrent(session, data.accessToken, data.refreshToken, data.expiresIn)) { "账号已切换" }
         data
     }
 
@@ -49,15 +52,21 @@ class AuthRepositoryImpl @Inject constructor(
 
     /// 刷新访问令牌
     override suspend fun refreshToken(): Result<TokenData> = runCatching {
-        val refreshToken = tokenStorage.refreshToken ?: error("未登录")
-        val response = apiService.refreshToken(RefreshTokenRequest(refreshToken))
+        val session = tokenStorage.sessions.capture()
+        val refreshToken = synchronized(tokenStorage) {
+            tokenStorage.sessions.checkCurrent(session)
+            tokenStorage.refreshToken
+        } ?: error("未登录")
+        val response = tokenStorage.sessions.withSession(session) {
+            apiService.refreshToken(RefreshTokenRequest(refreshToken))
+        }
         val data = response.data
         if (response.code != 200 || data == null) {
-            tokenStorage.clearTokens()
+            tokenStorage.clearTokensIfCurrent(session, refreshToken)
             error(response.message)  // 刷新失败需要先清除本地 Token 再抛出
         }
         // 刷新成功后，用新的 Token 覆盖本地旧凭证
-        tokenStorage.saveTokens(data.accessToken, data.refreshToken, data.expiresIn)
+        check(tokenStorage.saveTokensIfCurrent(session, data.accessToken, data.refreshToken, data.expiresIn, expectedRefreshToken = refreshToken)) { "账号已切换" }
         data // 返回新的 Token 数据
     }
 
@@ -65,8 +74,9 @@ class AuthRepositoryImpl @Inject constructor(
      * 登出
      */
     override suspend fun logout() {
-        runCatching { apiService.logout() }
-        tokenStorage.clearTokens()
+        val session = tokenStorage.sessions.capture()
+        runCatching { tokenStorage.sessions.withSession(session) { apiService.logout() } }
+        tokenStorage.clearTokensIfCurrent(session)
     }
 
     /// 修改密码
@@ -75,16 +85,19 @@ class AuthRepositoryImpl @Inject constructor(
         code: String?,
         newPassword: String,
     ): Result<Unit> = runCatching {
-        val response = apiService.changePassword(
-            ChangePasswordRequest(oldPassword = oldPassword, code = code, newPassword = newPassword),
-        )
+        val session = tokenStorage.sessions.capture()
+        val response = tokenStorage.sessions.withSession(session) {
+            apiService.changePassword(
+                ChangePasswordRequest(oldPassword = oldPassword, code = code, newPassword = newPassword),
+            )
+        }
         check(response.code == 200) { response.message }
         val data = response.data
         if (data != null) {
             // 改密成功返回新的双 token
-            tokenStorage.saveTokens(data.accessToken, data.refreshToken, data.expiresIn)
+            check(tokenStorage.saveTokensIfCurrent(session, data.accessToken, data.refreshToken, data.expiresIn)) { "账号已切换" }
         } else {
-            tokenStorage.clearTokens()
+            tokenStorage.clearTokensIfCurrent(session)
         }
     }
 

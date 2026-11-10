@@ -2,6 +2,7 @@ package xyz.larkzhh.lime.data.local.feed
 
 import androidx.paging.PagingSource
 import xyz.larkzhh.lime.data.local.UserDatabases
+import xyz.larkzhh.lime.data.local.AccountSession
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -9,11 +10,16 @@ import javax.inject.Singleton
  * 信息流本地数据源
  */
 @Singleton
-class FeedLocalDataSource @Inject constructor(
+class FeedLocalDataSource private constructor(
     private val userDatabases: UserDatabases,
+    private val session: AccountSession?,
 ) {
+    @Inject constructor(userDatabases: UserDatabases) : this(userDatabases, null)
 
-    private fun dao(): FeedDao = userDatabases.feedDao()
+    fun forSession(session: AccountSession) = FeedLocalDataSource(userDatabases, session)
+
+    private fun dao(): FeedDao = session?.let { userDatabases.databaseFor(it.userId).feedDao() }
+        ?: userDatabases.feedDao()
 
     /// 提供分页数据源
     fun pagingSource(feedKey: String): PagingSource<Int, FeedItemEntity> =

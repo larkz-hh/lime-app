@@ -20,12 +20,14 @@ class TokenStorage @Inject constructor(
 ) {
 
     /// 解密结果内存缓存
-    private var cachedAccess: String? = null
-    private var cachedRefresh: String? = null
+    @Volatile private var cachedAccess: String? = null
+    @Volatile private var cachedRefresh: String? = null
+
+    val sessions = AccountSessions(readCurrentUserId())
 
     /// 当前登录账号 id
     private val _currentUserId = MutableStateFlow(readCurrentUserId())
-    val currentUserId: Long? get() = _currentUserId.value
+    val currentUserId: Long? get() = sessions.current.userId
 
     /// 当前账号变化流
     val currentUserIdFlow: StateFlow<Long?> = _currentUserId.asStateFlow()
@@ -35,6 +37,8 @@ class TokenStorage @Inject constructor(
     val isLoggedInFlow: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
 
     /// 访问令牌
+    @get:Synchronized
+    @set:Synchronized
     var accessToken: String?
         get() = cachedAccess ?: mmkv.decodeString(KEY_ACCESS_TOKEN)
             ?.let { TokenCipher.decrypt(it) }
@@ -52,6 +56,8 @@ class TokenStorage @Inject constructor(
         }
 
     /// 刷新令牌
+    @get:Synchronized
+    @set:Synchronized
     var refreshToken: String?
         get() = cachedRefresh ?: mmkv.decodeString(KEY_REFRESH_TOKEN)
             ?.let { TokenCipher.decrypt(it) }
@@ -74,21 +80,47 @@ class TokenStorage @Inject constructor(
         set(value) { mmkv.encode(KEY_EXPIRES_AT, value) }
 
     /// 保存用户登录凭证
+    @Synchronized
     fun saveTokens(accessToken: String, refreshToken: String, expiresIn: Long) {
+        val uid = requireNotNull(decodeUserId(accessToken)?.takeIf { it > 0 }) { "登录凭证缺少有效账号 ID" }
         this.accessToken = accessToken
         this.refreshToken = refreshToken
         this.expiresAt = System.currentTimeMillis() + expiresIn * 1000L// 令牌过期时间
         // 解析账号 id
-        val uid = decodeUserId(accessToken)
-        _currentUserId.value = uid
-        mmkv.encode(KEY_CURRENT_USER_ID, uid ?: -1L)
+        mmkv.encode(KEY_CURRENT_USER_ID, uid)
         _isLoggedIn.value = true
         // 登录、刷新成功
         ForceLogoutBus.clearPending()
         LoginRedirectBus.clear()
+        sessions.changeUser(uid)
+        _currentUserId.value = uid
+    }
+
+    /// 旧请求不能覆盖另一个会话的凭证
+    @Synchronized
+    fun saveTokensIfCurrent(
+        session: AccountSession,
+        accessToken: String,
+        refreshToken: String,
+        expiresIn: Long,
+        expectedRefreshToken: String? = null,
+    ): Boolean {
+        if (!sessions.isCurrent(session)) return false
+        if (expectedRefreshToken != null && this.refreshToken != expectedRefreshToken) return false
+        saveTokens(accessToken, refreshToken, expiresIn)
+        return true
+    }
+
+    @Synchronized
+    fun clearTokensIfCurrent(session: AccountSession, expectedRefreshToken: String? = null): Boolean {
+        if (!sessions.isCurrent(session)) return false
+        if (expectedRefreshToken != null && refreshToken != expectedRefreshToken) return false
+        clearTokens()
+        return true
     }
 
     /// 清除所有本地保存的 Token 信息
+    @Synchronized
     fun clearTokens() {
         LoginRedirectBus.mark()
         cachedAccess = null
@@ -96,15 +128,17 @@ class TokenStorage @Inject constructor(
         mmkv.removeValueForKey(KEY_ACCESS_TOKEN)
         mmkv.removeValueForKey(KEY_REFRESH_TOKEN)
         mmkv.removeValueForKey(KEY_EXPIRES_AT)
-        _currentUserId.value = null
         mmkv.encode(KEY_CURRENT_USER_ID, -1L)
         _isLoggedIn.value = false
+        sessions.changeUser(null)
+        _currentUserId.value = null
     }
 
     /// 通过刷新令牌是否存在来判断用户是否处于登录状态（优先走内存缓存，不触发解密）
     fun isLoggedIn(): Boolean = cachedRefresh != null || mmkv.containsKey(KEY_REFRESH_TOKEN)
 
     /// 判断当前的访问令牌是否有效
+    @Synchronized
     fun isAccessTokenValid(): Boolean =
         !accessToken.isNullOrEmpty() && System.currentTimeMillis() < expiresAt
 

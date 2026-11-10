@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import xyz.larkzhh.lime.feature.R
 import xyz.larkzhh.lime.data.network.model.UserData
 import xyz.larkzhh.lime.domain.repository.UserRepository
+import xyz.larkzhh.lime.data.local.TokenStorage
 import javax.inject.Inject
 
 data class EditFormState(
@@ -47,7 +48,10 @@ sealed class EditProfileUiState {
 class EditProfileViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val userRepository: UserRepository,
+    tokenStorage: TokenStorage,
 ) : ViewModel() {
+
+    private val accountScope = tokenStorage.sessions.scope(viewModelScope)
 
     private val _uiState = MutableStateFlow<EditProfileUiState>(EditProfileUiState.Loading)
     val uiState: StateFlow<EditProfileUiState> = _uiState.asStateFlow()
@@ -63,7 +67,7 @@ class EditProfileViewModel @Inject constructor(
             _uiState.value = EditProfileUiState.Ready(form = cached.toEditForm())
             return
         }
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.value = EditProfileUiState.Loading
             userRepository.refreshUser()
                 .onSuccess { user -> _uiState.value = EditProfileUiState.Ready(form = user.toEditForm()) }
@@ -88,7 +92,7 @@ class EditProfileViewModel @Inject constructor(
             form = currentState.form.copy(avatarUrl = uri.toString()),
             isUploading = true,
         )
-        viewModelScope.launch {
+        accountScope.launch {
             try {
                 val user = userRepository.uploadAvatar(uri).getOrThrow()
                 updateForm { it.copy(avatarUrl = user.avatar) }
@@ -113,7 +117,7 @@ class EditProfileViewModel @Inject constructor(
             form = currentState.form.copy(backgroundUrl = uri.toString()),
             isUploading = true,
         )
-        viewModelScope.launch {
+        accountScope.launch {
             try {
                 val user = userRepository.uploadBackground(uri).getOrThrow()
                 updateForm { it.copy(backgroundUrl = user.backgroundImage) }
@@ -143,7 +147,7 @@ class EditProfileViewModel @Inject constructor(
     /// 保存资料
     fun saveProfile() {
         val state = _uiState.value as? EditProfileUiState.Ready ?: return
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.value = state.copy(isSaving = true, error = null)
             val form = state.form
             userRepository.updateProfile(

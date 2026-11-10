@@ -5,6 +5,9 @@ import androidx.paging.LoadType
 import androidx.paging.PagingState
 import androidx.paging.RemoteMediator
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
+import xyz.larkzhh.lime.data.local.AccountSession
+import xyz.larkzhh.lime.data.local.TokenStorage
 import xyz.larkzhh.lime.data.local.ai.ChatLocalDataSource
 import xyz.larkzhh.lime.data.local.ai.ConversationEntity
 import xyz.larkzhh.lime.data.mapper.toEntity
@@ -18,6 +21,8 @@ class ChatConversationsRemoteMediator(
     private val remote: ChatRemoteDataSource,
     private val local: ChatLocalDataSource,
     private val gson: Gson,
+    private val tokenStorage: TokenStorage,
+    private val session: AccountSession,
 ) : RemoteMediator<Int, ConversationEntity>() {
 
     private var nextCursor: String? = null
@@ -26,8 +31,8 @@ class ChatConversationsRemoteMediator(
     override suspend fun load(
         loadType: LoadType,
         state: PagingState<Int, ConversationEntity>,
-    ): MediatorResult {
-        return try {
+    ): MediatorResult = tokenStorage.sessions.withSession(session) {
+        try {
             val cursor = when (loadType) {
                 LoadType.REFRESH -> {
                     endOfPagination = false
@@ -35,13 +40,13 @@ class ChatConversationsRemoteMediator(
                 }
 
                 LoadType.PREPEND ->
-                    return MediatorResult.Success(endOfPaginationReached = true)
+                    return@withSession MediatorResult.Success(endOfPaginationReached = true)
 
                 LoadType.APPEND -> {
                     if (endOfPagination) {
-                        return MediatorResult.Success(endOfPaginationReached = true)
+                        return@withSession MediatorResult.Success(endOfPaginationReached = true)
                     }
-                    nextCursor ?: return MediatorResult.Success(endOfPaginationReached = true)
+                    nextCursor ?: return@withSession MediatorResult.Success(endOfPaginationReached = true)
                 }
             }
 
@@ -56,6 +61,8 @@ class ChatConversationsRemoteMediator(
             }
 
             MediatorResult.Success(endOfPaginationReached = endOfPagination)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             MediatorResult.Error(e)
         }

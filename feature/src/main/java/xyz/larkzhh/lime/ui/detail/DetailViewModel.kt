@@ -14,6 +14,7 @@ import xyz.larkzhh.lime.domain.model.FollowRelation
 import xyz.larkzhh.lime.domain.repository.FollowRepository
 import xyz.larkzhh.lime.domain.repository.NoteRepository
 import xyz.larkzhh.lime.util.system.NetworkMonitor
+import xyz.larkzhh.lime.data.local.TokenStorage
 import javax.inject.Inject
 
 
@@ -35,7 +36,10 @@ class DetailViewModel @Inject constructor(
     private val eventBus: NoteEventBus,
     private val followRepository: FollowRepository,
     networkMonitor: NetworkMonitor,
+    tokenStorage: TokenStorage,
 ) : ViewModel() {
+
+    private val accountScope = tokenStorage.sessions.scope(viewModelScope)
 
     private val _uiState = MutableStateFlow(DetailUiState())
     val uiState = _uiState.asStateFlow()
@@ -46,7 +50,7 @@ class DetailViewModel @Inject constructor(
     private var currentNoteId: Long? = null
 
     init {
-        viewModelScope.launch {
+        accountScope.launch {
             networkMonitor.isOnline.collect { online ->
                 _uiState.update { it.copy(isOffline = !online) }
             }
@@ -65,7 +69,7 @@ class DetailViewModel @Inject constructor(
         // 已加载过同一笔记时直接返回
         if (_uiState.value.note?.id == noteId) return
         currentNoteId = noteId
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             // 读取本地缓存
             noteRepository.getCachedNoteDetail(noteId)?.let { cached ->
@@ -90,7 +94,7 @@ class DetailViewModel @Inject constructor(
     /// 删除当前笔记
     fun deleteCurrentNote(onResult: (Boolean) -> Unit) {
         val id = _uiState.value.note?.id ?: return
-        viewModelScope.launch {
+        accountScope.launch {
             noteRepository.deleteNote(id)
                 .onSuccess { onResult(true) }
                 .onFailure { onResult(false) }
@@ -99,7 +103,7 @@ class DetailViewModel @Inject constructor(
 
     fun toggleLike() {
         val note = _uiState.value.note ?: return
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.update { s ->
                 s.copy(note = note.copy(
                     liked = !note.liked,
@@ -130,18 +134,18 @@ class DetailViewModel @Inject constructor(
     /// 关注作者
     fun followAuthor() {
         val authorId = _uiState.value.note?.author?.id ?: return
-        viewModelScope.launch { followRepository.follow(authorId) }
+        accountScope.launch { followRepository.follow(authorId) }
     }
 
     /// 取消关注作者
     fun unfollowAuthor() {
         val authorId = _uiState.value.note?.author?.id ?: return
-        viewModelScope.launch { followRepository.unfollow(authorId) }
+        accountScope.launch { followRepository.unfollow(authorId) }
     }
 
     fun toggleFavorite() {
         val note = _uiState.value.note ?: return
-        viewModelScope.launch {
+        accountScope.launch {
             _uiState.update { s ->
                 s.copy(note = note.copy(
                     favorited = !note.favorited,

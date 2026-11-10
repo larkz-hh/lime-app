@@ -8,12 +8,15 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import com.google.gson.Gson
 import okhttp3.Cache
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import xyz.larkzhh.lime.BuildConfig
 import xyz.larkzhh.lime.data.network.AuthInterceptor
+import xyz.larkzhh.lime.data.network.AccountCallFactory
+import xyz.larkzhh.lime.data.local.TokenStorage
 import xyz.larkzhh.lime.data.network.RetryInterceptor
 import xyz.larkzhh.lime.data.network.ai.AiApi
 import xyz.larkzhh.lime.data.network.auth.AuthApi
@@ -73,8 +76,8 @@ object NetworkModule {
     @Provides
     @Singleton
     @Named("sse")
-    fun provideSseOkHttpClient(authInterceptor: AuthInterceptor): OkHttpClient =
-        OkHttpClient.Builder()
+    fun provideSseOkHttpClient(authInterceptor: AuthInterceptor, tokenStorage: TokenStorage): Call.Factory =
+        AccountCallFactory(OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
             .let { builder ->
                 loggingInterceptor()?.let { builder.addInterceptor(it) } ?: builder
@@ -83,14 +86,14 @@ object NetworkModule {
             .readTimeout(120, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .callTimeout(0, TimeUnit.SECONDS)
-            .build()
+            .build(), tokenStorage.sessions)
 
     @Provides
     @Singleton
-    fun provideRetrofit(okHttpClient: OkHttpClient, gson: Gson): Retrofit =
+    fun provideRetrofit(okHttpClient: OkHttpClient, gson: Gson, tokenStorage: TokenStorage): Retrofit =
         Retrofit.Builder()
             .baseUrl(BuildConfig.API_BASE_URL)
-            .client(okHttpClient)
+            .callFactory(AccountCallFactory(okHttpClient, tokenStorage.sessions))
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
 

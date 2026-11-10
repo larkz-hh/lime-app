@@ -3,6 +3,7 @@ package xyz.larkzhh.lime.data.local.ai
 import androidx.paging.PagingSource
 import kotlinx.coroutines.flow.Flow
 import xyz.larkzhh.lime.data.local.UserDatabases
+import xyz.larkzhh.lime.data.local.AccountSession
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -10,11 +11,16 @@ import javax.inject.Singleton
  * 消息本地数据源
  */
 @Singleton
-class ChatLocalDataSource @Inject constructor(
+class ChatLocalDataSource private constructor(
     private val userDatabases: UserDatabases,
+    private val session: AccountSession?,
 ) {
+    @Inject constructor(userDatabases: UserDatabases) : this(userDatabases, null)
 
-    private fun dao(): ChatDao = userDatabases.chatDao()
+    fun forSession(session: AccountSession) = ChatLocalDataSource(userDatabases, session)
+
+    private fun dao(): ChatDao = session?.let { userDatabases.databaseFor(it.userId).chatDao() }
+        ?: userDatabases.chatDao()
 
     /// 分页数据源
     fun conversationsPagingSource(): PagingSource<Int, ConversationEntity> =
@@ -32,8 +38,7 @@ class ChatLocalDataSource @Inject constructor(
 
     /// 首屏刷新清空旧缓存并写入新一页
     suspend fun replaceConversations(conversations: List<ConversationEntity>) {
-        dao().deleteAllConversations()
-        dao().upsertConversations(conversations)
+        dao().replaceConversations(conversations)
     }
 
     suspend fun upsertConversations(conversations: List<ConversationEntity>) =

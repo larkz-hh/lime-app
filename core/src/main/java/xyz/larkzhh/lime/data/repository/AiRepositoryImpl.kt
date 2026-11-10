@@ -5,7 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import okhttp3.OkHttpClient
+import okhttp3.Call
 import xyz.larkzhh.lime.data.network.ai.AiApi
 import xyz.larkzhh.lime.data.network.collectSse
 import xyz.larkzhh.lime.data.network.model.AiTranslateRequest
@@ -19,7 +19,7 @@ import javax.inject.Singleton
 @Singleton
 class AiRepositoryImpl @Inject constructor(
     private val apiService: AiApi,
-    @Named("sse") private val sseClient: OkHttpClient,
+    @Named("sse") private val sseClient: Call.Factory,
     @Named("base_url") private val baseUrl: String,
     private val gson: Gson,
 ) : AiRepository {

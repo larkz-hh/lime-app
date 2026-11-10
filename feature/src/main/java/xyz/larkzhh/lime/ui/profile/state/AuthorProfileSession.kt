@@ -36,6 +36,8 @@ object AuthorProfileStore {
     fun remove(authorId: Long) {
         sessions.remove(authorId)
     }
+
+    fun clear() = sessions.clear()
 }
 
 class ProfileLayoutMetrics {
@@ -50,4 +52,6 @@ object ProfileLayoutStore {
     private val metrics = LruCache<Long, ProfileLayoutMetrics>(maxSize = 50)
 
     fun getOrCreate(userId: Long): ProfileLayoutMetrics = metrics.getOrPut(userId) { ProfileLayoutMetrics() }
+
+    fun clear() = metrics.evictAll()
 }

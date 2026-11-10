@@ -31,6 +31,7 @@ import xyz.larkzhh.lime.navigation.state.PendingChatStore
 import xyz.larkzhh.lime.navigation.route.Screen
 import xyz.larkzhh.lime.util.system.NetworkMonitor
 import java.util.UUID
+import xyz.larkzhh.lime.data.local.TokenStorage
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -73,7 +74,10 @@ class AiChatViewModel @Inject constructor(
     networkMonitor: NetworkMonitor,
     savedStateHandle: SavedStateHandle,
     @param:ApplicationContext private val context: Context,
+    tokenStorage: TokenStorage,
 ) : ViewModel() {
+
+    private val accountScope = tokenStorage.sessions.scope(viewModelScope)
 
     private val _state = MutableStateFlow(AiChatUiState())
     val state: StateFlow<AiChatUiState> = _state.asStateFlow()
@@ -84,7 +88,7 @@ class AiChatViewModel @Inject constructor(
 
     /// 历史会话列表
     val conversations: Flow<PagingData<ChatConversation>> =
-        chatRepository.conversationsPager().cachedIn(viewModelScope)
+        chatRepository.conversationsPager().cachedIn(accountScope)
 
     init {
         // 读取联网搜索偏好
@@ -98,7 +102,7 @@ class AiChatViewModel @Inject constructor(
         PendingChatStore.askAiNote = null
         PendingChatStore.askAiText = null
 
-        viewModelScope.launch {
+        accountScope.launch {
             chatRepository.resetStaleMessages()
             when {
                 // 打开最近会话
@@ -121,7 +125,7 @@ class AiChatViewModel @Inject constructor(
             }
         }
 
-        viewModelScope.launch {
+        accountScope.launch {
             networkMonitor.isOnline.collect { online ->
                 val wasOffline = _state.value.isOffline
                 val isOffline = !online
@@ -136,7 +140,7 @@ class AiChatViewModel @Inject constructor(
         }
 
         // 模型列表
-        viewModelScope.launch {
+        accountScope.launch {
             chatRepository.fetchModels().onSuccess { models ->
                 _state.update { it.copy(models = models) }
             }
@@ -162,7 +166,7 @@ class AiChatViewModel @Inject constructor(
         }
         observeMessages(id)
         syncAndPoll(id)
-        viewModelScope.launch {
+        accountScope.launch {
             chatRepository.getLocalConversation(id)?.let { c ->
                 _state.update { it.copy(title = c.title) }
             }
@@ -197,7 +201,7 @@ class AiChatViewModel @Inject constructor(
 
     /// 删除会话
     fun deleteConversation(conversation: ChatConversation, onDone: (Boolean) -> Unit) {
-        viewModelScope.launch {
+        accountScope.launch {
             chatRepository.deleteConversationRemote(conversation.id).fold(
                 onSuccess = {
                     chatRepository.deleteLocalConversation(conversation.id)
@@ -216,7 +220,7 @@ class AiChatViewModel @Inject constructor(
     }
 
     fun clearMessages(conversation: ChatConversation, onDone: (Boolean) -> Unit) {
-        viewModelScope.launch {
+        accountScope.launch {
             chatRepository.clearMessagesRemote(conversation.id).fold(
                 onSuccess = {
                     chatRepository.clearLocalMessages(conversation.id)
@@ -284,7 +288,7 @@ class AiChatViewModel @Inject constructor(
         _state.update { it.copy(inputText = "", pendingImages = emptyList(), selectedNote = null) }
 
         sendJob?.cancel()
-        sendJob = viewModelScope.launch {
+        sendJob = accountScope.launch {
             val messageClientId = UUID.randomUUID().toString()
             // 缓存
             val userLocalId = chatRepository.saveMessage(
@@ -346,7 +350,7 @@ class AiChatViewModel @Inject constructor(
         val model = _state.value.selectedModel
 
         sendJob?.cancel()
-        sendJob = viewModelScope.launch {
+        sendJob = accountScope.launch {
             // 清理上次失败产生的 ai 消息
             clearFailedAssistant(message.localId)
             val result = chatSendEngine.send(
@@ -379,7 +383,7 @@ class AiChatViewModel @Inject constructor(
         val model = _state.value.selectedModel
 
         sendJob?.cancel()
-        sendJob = viewModelScope.launch {
+        sendJob = accountScope.launch {
             // 删除旧 AI 回复
             val serverId = assistant.serverId
             if (serverId != null) {
@@ -419,7 +423,7 @@ class AiChatViewModel @Inject constructor(
             toDelete += message
         }
 
-        viewModelScope.launch {
+        accountScope.launch {
             toDelete.forEach { m ->
                 val serverId = m.serverId
                 if (serverId != null) {
@@ -447,7 +451,7 @@ class AiChatViewModel @Inject constructor(
                 (it.role == ChatRole.ASSISTANT && it.status == ChatMessageStatus.STREAMING)
         }
         if (pending.isNotEmpty()) {
-            viewModelScope.launch {
+            accountScope.launch {
                 pending.forEach { m ->
                     if (m.role == ChatRole.USER) {
                         chatRepository.updateMessageStatus(m.localId, ChatMessageStatus.DONE)
@@ -458,7 +462,7 @@ class AiChatViewModel @Inject constructor(
             }
         }
         if (clientId != null) {
-            viewModelScope.launch {
+            accountScope.launch {
                 chatRepository.cancelGeneration(clientId, partial)
             }
         }
@@ -506,7 +510,7 @@ class AiChatViewModel @Inject constructor(
 
     fun clearConversation() {
         val serverId = _state.value.serverConversationId ?: return
-        viewModelScope.launch {
+        accountScope.launch {
             chatRepository.clearMessagesRemote(serverId).fold(
                 onSuccess = {
                     chatRepository.clearLocalMessages(serverId)
@@ -531,7 +535,7 @@ class AiChatViewModel @Inject constructor(
     ///
     private fun observeMessages(conversationId: String) {
         messagesJob?.cancel()
-        messagesJob = viewModelScope.launch {
+        messagesJob = accountScope.launch {
             chatRepository.observeLocalMessages(conversationId).collect { list ->
                 _state.update { it.copy(messages = list) }
             }
@@ -540,7 +544,7 @@ class AiChatViewModel @Inject constructor(
 
     /// 拉取历史，轮询补齐
     private fun syncAndPoll(conversationId: String) {
-        viewModelScope.launch {
+        accountScope.launch {
             repeat(MAX_RESUME_POLLS) {
                 val stillStreaming = chatRepository.syncMessages(conversationId).getOrNull() ?: false
                 if (!stillStreaming) return@launch
