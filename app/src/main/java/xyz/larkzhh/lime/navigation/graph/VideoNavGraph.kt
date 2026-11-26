@@ -11,7 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -73,7 +73,7 @@ fun VideoNavGraph(
         ) {
             if (isInPip) {
                 val viewModel: VideoFeedViewModel = hiltViewModel()
-                val uiState by viewModel.uiState.collectAsState()
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 val item = uiState.items.getOrNull(uiState.currentIndex)
                 if (item != null) {
                     // 小窗与 app 内视频状态同步

@@ -34,7 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,8 +96,8 @@ fun MessageScreen(
     viewModel: MessageViewModel = hiltViewModel(),
     imConversationViewModel: ImConversationViewModel = hiltViewModel(),
 ) {
-    val unreadByCategory by viewModel.unreadByCategory.collectAsState()
-    val imState by imConversationViewModel.state.collectAsState()
+    val unreadByCategory by viewModel.unreadByCategory.collectAsStateWithLifecycle()
+    val imState by imConversationViewModel.state.collectAsStateWithLifecycle()
     var deleteTarget by remember { mutableStateOf<ImConversation?>(null) }
 
     // 页面重新可见

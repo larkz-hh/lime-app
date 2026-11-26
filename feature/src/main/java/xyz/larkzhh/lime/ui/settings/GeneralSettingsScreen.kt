@@ -36,7 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,8 +69,8 @@ fun GeneralSettingsScreen(
     onClose: () -> Unit,
     viewModel: GeneralSettingsViewModel = hiltViewModel(),
 ) {
-    val notifyEnabled by viewModel.notifyEnabled.collectAsState()
-    val cacheLabel by viewModel.cacheLabel.collectAsState()
+    val notifyEnabled by viewModel.notifyEnabled.collectAsStateWithLifecycle()
+    val cacheLabel by viewModel.cacheLabel.collectAsStateWithLifecycle()
     var splashAnimEnabled by remember { mutableStateOf(AppSplashAnim.enabled()) }
     var showLanguagePage by remember { mutableStateOf(false) }
     var showThemePage by remember { mutableStateOf(false) }

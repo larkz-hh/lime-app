@@ -33,7 +33,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -264,7 +264,7 @@ private fun AiBubble(
         // 操作行
         if (data.status == ChatBubbleStatus.DONE && data.content.isNotBlank()) {
             // 正在朗读 id
-            val speakingThis = TtsManager.speakingMessageId.collectAsState().value == data.id
+            val speakingThis = TtsManager.speakingMessageId.collectAsStateWithLifecycle().value == data.id
             Row(
                 modifier = Modifier.padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),

@@ -37,7 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -127,11 +127,11 @@ fun DetailScreen(
     commentViewModel: CommentViewModel = hiltViewModel(),
     translateViewModel: TranslateViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val commentUiState by commentViewModel.uiState.collectAsState()
-    val translateUiState by translateViewModel.uiState.collectAsState()
-    val fullTextUiState by translateViewModel.fullText.collectAsState()
-    val relations by viewModel.relations.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val commentUiState by commentViewModel.uiState.collectAsStateWithLifecycle()
+    val translateUiState by translateViewModel.uiState.collectAsStateWithLifecycle()
+    val fullTextUiState by translateViewModel.fullText.collectAsStateWithLifecycle()
+    val relations by viewModel.relations.collectAsStateWithLifecycle()
 
     // 评论图片预览本地状态
     var commentPreviewImages by remember { mutableStateOf<List<String>>(emptyList()) }

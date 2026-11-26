@@ -31,7 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,9 +77,9 @@ fun NotificationListScreen(
     navController: NavHostController,
     viewModel: NotificationListViewModel = hiltViewModel(),
 ) {
-    val pageState by viewModel.pageState.collectAsState()
-    val items by viewModel.items.collectAsState()
-    val relations by viewModel.relations.collectAsState()
+    val pageState by viewModel.pageState.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val relations by viewModel.relations.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var pendingUnfollow by remember { mutableStateOf<NotificationData?>(null) }

@@ -31,7 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,9 +76,9 @@ fun TranslatePackScreen(
         }
     }
 
-    val uiState by viewModel.uiState.collectAsState()
-    val mode by viewModel.mode.collectAsState()
-    val speechState by viewModel.speechState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val mode by viewModel.mode.collectAsStateWithLifecycle()
+    val speechState by viewModel.speechState.collectAsStateWithLifecycle()
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showSpeechDeleteConfirm by remember { mutableStateOf(false) }
     val packSizeLabel = TranslateModelInfo.downloadSizeLabel()

@@ -30,7 +30,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -118,15 +118,15 @@ fun ProfileScreen(
     session: AuthorProfileSession? = null,// 非空为笔记作者用户页面
     onOpenDrawer: () -> Unit = {},
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val isSelf by viewModel.isSelf.collectAsState()
-    val imState by imViewModel.state.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isSelf by viewModel.isSelf.collectAsStateWithLifecycle()
+    val imState by imViewModel.state.collectAsStateWithLifecycle()
     val user = (uiState as? ProfileUiState.Success)?.user
-    val relations by viewModel.relations.collectAsState()
-    val followError by viewModel.followError.collectAsState()
+    val relations by viewModel.relations.collectAsStateWithLifecycle()
+    val followError by viewModel.followError.collectAsStateWithLifecycle()
     val followState = user?.let { relations[it.id]?.toFollowActionState() } ?: FollowActionState.Follow
     val targetUserId = user?.id
-    val uploadError by viewModel.uploadError.collectAsState()
+    val uploadError by viewModel.uploadError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val mutualFollowRequiredText = stringResource(R.string.profile_mutual_follow_required)
@@ -134,7 +134,7 @@ fun ProfileScreen(
     var showLikeFavStats by remember { mutableStateOf(false) }
     var avatarPreviewUrl by remember { mutableStateOf<String?>(null) }// 他人头像全屏预览
 
-    val likeState by notesViewModel.likeState.collectAsState()
+    val likeState by notesViewModel.likeState.collectAsStateWithLifecycle()
     val notesPagingItems = notesViewModel.notesPager.collectAsLazyPagingItems()
     val likesPagingItems = notesViewModel.likesPager.collectAsLazyPagingItems()
     val favoritesPagingItems = notesViewModel.favoritesPager.collectAsLazyPagingItems()

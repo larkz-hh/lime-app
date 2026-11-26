@@ -33,7 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -110,8 +110,8 @@ fun VoiceRecordSheet(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val previewText by dictationViewModel.previewText.collectAsState()
-    val packState by dictationViewModel.packState.collectAsState()
+    val previewText by dictationViewModel.previewText.collectAsStateWithLifecycle()
+    val packState by dictationViewModel.packState.collectAsStateWithLifecycle()
     val recordFailedText = stringResource(DesignSystemR.string.voice_record_failed)
     val transcribeEmptyText = stringResource(DesignSystemR.string.voice_transcribe_empty)
     val packMissingText = stringResource(DesignSystemR.string.voice_pack_missing)

@@ -43,7 +43,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -146,7 +146,7 @@ fun VideoFeedScreen(
     val commentViewModel: CommentViewModel = hiltViewModel()
     val danmakuViewModel: DanmakuViewModel = hiltViewModel()
     val translateViewModel: TranslateViewModel = hiltViewModel()
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // 外部同步全屏状态
     LaunchedEffect(uiState.fullscreen) {
@@ -228,12 +228,12 @@ private fun VideoFeedContent(
     onExit: () -> Unit,
     onOverlayChange: (Boolean) -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val commentUiState by commentViewModel.uiState.collectAsState()
-    val danmakuUiState by danmakuViewModel.uiState.collectAsState()
-    val translateUiState by translateViewModel.uiState.collectAsState()
-    val isUnmetered by viewModel.isUnmetered.collectAsState()
-    val relations by viewModel.relations.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val commentUiState by commentViewModel.uiState.collectAsStateWithLifecycle()
+    val danmakuUiState by danmakuViewModel.uiState.collectAsStateWithLifecycle()
+    val translateUiState by translateViewModel.uiState.collectAsStateWithLifecycle()
+    val isUnmetered by viewModel.isUnmetered.collectAsStateWithLifecycle()
+    val relations by viewModel.relations.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val t = videoFeedTexts()
     val scope = rememberCoroutineScope()

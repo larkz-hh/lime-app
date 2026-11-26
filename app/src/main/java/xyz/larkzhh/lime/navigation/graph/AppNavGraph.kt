@@ -32,7 +32,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -124,7 +124,7 @@ fun AppNavGraph(
     val authViewModel: AuthViewModel = hiltViewModel()
     val messageViewModel: MessageViewModel = hiltViewModel()
     val imViewModel: ImViewModel = hiltViewModel()
-    val combinedUnread by messageViewModel.combinedUnread.collectAsState()
+    val combinedUnread by messageViewModel.combinedUnread.collectAsStateWithLifecycle()
     val startDestination = Screen.Home.route
     var pendingRedirect by remember { mutableStateOf<String?>(null) }
     var loginReturnToPrevious by remember { mutableStateOf(false) }// 操作登录拦截

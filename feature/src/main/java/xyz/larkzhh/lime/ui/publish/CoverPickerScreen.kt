@@ -30,7 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,8 +83,8 @@ fun CoverPickerScreen(
     navController: NavHostController,
     viewModel: VideoPublishViewModel,
 ) {
-    val pickerState by viewModel.pickerState.collectAsState()
-    val publishState by viewModel.publishState.collectAsState()
+    val pickerState by viewModel.pickerState.collectAsStateWithLifecycle()
+    val publishState by viewModel.publishState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val video = pickerState.selectedVideo

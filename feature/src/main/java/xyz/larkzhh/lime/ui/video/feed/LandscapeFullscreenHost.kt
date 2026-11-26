@@ -31,7 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -85,9 +85,9 @@ fun LandscapeFullscreenHost(
     playerManager: VideoPlayerManager,
     onExit: () -> Unit,
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val danmakuUiState by danmakuViewModel.uiState.collectAsState()
-    val isUnmetered by viewModel.isUnmetered.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val danmakuUiState by danmakuViewModel.uiState.collectAsStateWithLifecycle()
+    val isUnmetered by viewModel.isUnmetered.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val danmakuOffToast = stringResource(R.string.video_danmaku_off)
     val danmakuOnToast = stringResource(R.string.video_danmaku_on)

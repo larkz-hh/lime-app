@@ -32,7 +32,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -93,7 +93,7 @@ fun HomeScreen(navController: NavHostController) {
     )
     val coroutineScope = rememberCoroutineScope()
     val homeViewModel: FeedViewModel = hiltViewModel()
-    val isLoggedIn by homeViewModel.isLoggedIn.collectAsState()
+    val isLoggedIn by homeViewModel.isLoggedIn.collectAsStateWithLifecycle()
 
     // 关注 tab 登录拦截
     LaunchedEffect(isLoggedIn) {
@@ -279,14 +279,14 @@ private fun HomeFeedPage(
     emptyHint: String? = null,
 ) {
     val viewModel: FeedViewModel = hiltViewModel()
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val gridState = rememberLazyStaggeredGridState()
     val pagingItems = feed.collectAsLazyPagingItems()
     val refreshState = pagingItems.loadState.refresh
 
     // 登录成功后刷新
-    val currentUserId by viewModel.currentUserId.collectAsState()
+    val currentUserId by viewModel.currentUserId.collectAsStateWithLifecycle()
     LaunchedEffect(currentUserId) {
         if (currentUserId != null && pagingItems.itemCount == 0 &&
             pagingItems.loadState.refresh is LoadState.Error

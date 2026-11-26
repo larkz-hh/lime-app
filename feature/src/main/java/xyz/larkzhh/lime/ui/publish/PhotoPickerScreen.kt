@@ -33,7 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,8 +88,8 @@ fun PhotoPickerScreen(
     videoViewModel: VideoPublishViewModel,
     replaceMode: Boolean = false,// 更换视频模式
 ) {
-    val pickerState by viewModel.pickerState.collectAsState()
-    val videoPickerState by videoViewModel.pickerState.collectAsState()
+    val pickerState by viewModel.pickerState.collectAsStateWithLifecycle()
+    val videoPickerState by videoViewModel.pickerState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // 已有选中视频
