@@ -60,7 +60,8 @@ import xyz.larkzhh.lime.ui.publish.viewmodel.VideoPublishViewModel
 fun VideoPublishScreen(
     navController: NavHostController,
     viewModel: VideoPublishViewModel,
-    onDraftSaved: (() -> Unit)? = null,
+    onPublished: () -> Unit,
+    onDraftSaved: () -> Unit,
 ) {
     val pickerState by viewModel.pickerState.collectAsStateWithLifecycle()
     val publishState by viewModel.publishState.collectAsStateWithLifecycle()
@@ -127,6 +128,7 @@ fun VideoPublishScreen(
         },
         hasImages = false,
         isEdit = isEdit,
+        onPublished = onPublished,
         onDraftSaved = onDraftSaved,
     ) {
         // 顶部封面预览

@@ -58,7 +58,8 @@ import xyz.larkzhh.lime.ui.publish.viewmodel.PublishViewModel
 fun PublishScreen(
     navController: NavHostController,
     viewModel: PublishViewModel,
-    onDraftSaved: (() -> Unit)? = null,
+    onPublished: () -> Unit,
+    onDraftSaved: () -> Unit,
 ) {
     val publishState by viewModel.publishState.collectAsStateWithLifecycle()
     val aiViewModel: AiWriteViewModel = hiltViewModel()
@@ -133,6 +134,7 @@ fun PublishScreen(
         },
         hasImages = aiImages.isNotEmpty(),
         isEdit = isEdit,
+        onPublished = onPublished,
         onDraftSaved = onDraftSaved,
     ) {
         // 图片横向列表

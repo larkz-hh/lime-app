@@ -54,7 +54,6 @@ import xyz.larkzhh.lime.navigation.route.Screen
 import xyz.larkzhh.lime.core.designsystem.components.LimeAlertDialog
 import xyz.larkzhh.lime.ui.publish.ai.AiWriteAction
 import xyz.larkzhh.lime.ui.theme.LimeWhite
-import xyz.larkzhh.lime.util.system.findActivity
 import xyz.larkzhh.lime.util.showToast
 import xyz.larkzhh.lime.core.R as DesignSystemR
 
@@ -83,7 +82,8 @@ fun NotePublishScaffold(
     onAiAction: (AiWriteAction) -> Unit,
     hasImages: Boolean,
     isEdit: Boolean = false,// 编辑模式
-    onDraftSaved: (() -> Unit)? = null,
+    onPublished: () -> Unit,
+    onDraftSaved: () -> Unit,
     topContent: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -103,20 +103,13 @@ fun NotePublishScaffold(
     }
     BackHandler(enabled = isEdit, onBack = goBack)
 
-    // 发布或编辑成功后直接回首页
     LaunchedEffect(isSuccess) {
         if (isSuccess) {
             onClearSuccess()
             if (isEdit) {
                 savedEditToast.showToast(context)
             }
-            try {
-                navController.navigate(Screen.Home.route) {
-                    popUpTo(Screen.Home.route) { inclusive = false }
-                }
-            } catch (e: IllegalArgumentException) {
-                (context.findActivity())?.finish()
-            }
+            onPublished()
         }
     }
 
@@ -125,17 +118,7 @@ fun NotePublishScaffold(
         if (isDraftSuccess) {
             onClearDraftSuccess()
             draftSavedToast.showToast(context)
-            if (onDraftSaved != null) {
-                onDraftSaved()
-            } else {
-                try {
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = false }
-                    }
-                } catch (e: IllegalArgumentException) {
-                    context.findActivity()?.finish()
-                }
-            }
+            onDraftSaved()
         }
     }
 

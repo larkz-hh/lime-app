@@ -7,7 +7,6 @@ import xyz.larkzhh.lime.navigation.component.PublishBottomSheet
 import xyz.larkzhh.lime.navigation.state.PendingNoteEdit
 import xyz.larkzhh.lime.ui.components.LoginGate
 import xyz.larkzhh.lime.navigation.component.BottomNavBar
-import xyz.larkzhh.lime.ui.profile.state.AuthorProfileStore
 
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.BackHandler
@@ -52,7 +51,6 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.launch
@@ -67,14 +65,8 @@ import xyz.larkzhh.lime.domain.LoginRedirectBus
 import xyz.larkzhh.lime.util.showToast
 import xyz.larkzhh.lime.ui.components.ForceLogoutDialog
 import xyz.larkzhh.lime.ui.comment.CommentPhotoPickerScreen
-import xyz.larkzhh.lime.ui.detail.DetailScreen
-import xyz.larkzhh.lime.ui.follow.FollowListScreen
 import xyz.larkzhh.lime.ui.friend.AddFriendScreen
-import xyz.larkzhh.lime.ui.group.CreateGroupScreen
-import xyz.larkzhh.lime.ui.group.GroupListScreen
-import xyz.larkzhh.lime.ui.group.GroupManageScreen
 import xyz.larkzhh.lime.ui.home.HomeScreen
-import xyz.larkzhh.lime.ui.im.ChatScreen
 import xyz.larkzhh.lime.ui.im.viewmodel.ImViewModel
 import xyz.larkzhh.lime.ui.message.MessageScreen
 import xyz.larkzhh.lime.ui.message.MessageViewModel
@@ -84,12 +76,6 @@ import xyz.larkzhh.lime.ui.profile.ProfileScreen
 import xyz.larkzhh.lime.ui.profile.account.AccountPrivacyScreen
 import xyz.larkzhh.lime.ui.profile.components.ProfileDrawerContent
 import xyz.larkzhh.lime.ui.profile.history.BrowseHistoryScreen
-import xyz.larkzhh.lime.ui.publish.PhotoPickerScreen
-import xyz.larkzhh.lime.ui.publish.PublishScreen
-import xyz.larkzhh.lime.ui.publish.VideoPublishScreen
-import xyz.larkzhh.lime.ui.publish.CoverPickerScreen
-import xyz.larkzhh.lime.ui.publish.viewmodel.PublishViewModel
-import xyz.larkzhh.lime.ui.publish.viewmodel.VideoPublishViewModel
 import xyz.larkzhh.lime.ui.qrscan.QrScanScreen
 import xyz.larkzhh.lime.ui.search.SearchScreen
 import xyz.larkzhh.lime.ui.settings.GeneralSettingsScreen
@@ -414,52 +400,7 @@ fun AppNavGraph(
                             )
                         }
                     }
-                    composable(
-                        route = Screen.UserProfile.ROUTE,
-                        arguments = listOf(navArgument("userId") { type = NavType.LongType }),
-                        enterTransition = {
-                            if (SwipeBackNavState.suppressForwardEnter) {
-                                EnterTransition.None
-                            } else {
-                                slideInHorizontally(initialOffsetX = { it })// 非手势从右侧滑入
-                            }
-                        },
-                        popEnterTransition = {
-                            when {
-                                SwipeBackNavState.suppressPopAnim -> EnterTransition.None
-                                else -> slideInHorizontally(
-                                    animationSpec = tween(220),
-                                    initialOffsetX = { -it / 4 })
-                            }
-                        },
-                        // 返回时右侧滑出
-                        popExitTransition = {
-                            when {
-                                SwipeBackNavState.suppressPopAnim -> ExitTransition.None
-                                else -> slideOutHorizontally(
-                                    animationSpec = tween(220),
-                                    targetOffsetX = { it })
-                            }
-                        },
-                    ) { backStackEntry ->
-                        val userId =
-                            backStackEntry.arguments?.getLong("userId") ?: return@composable
-                        // 笔记作者用户界面，复用跨返回栈会话
-                        val session = AuthorProfileStore.get(userId)
-                        ScrimBox(backStackEntry.id) {
-                            if (session != null) {
-                                ProfileScreen(
-                                    navController = navController,
-                                    userId = userId,
-                                    viewModel = session.profileViewModel,
-                                    notesViewModel = session.notesViewModel,
-                                    session = session,
-                                )
-                            } else {
-                                ProfileScreen(navController = navController, userId = userId)
-                            }
-                        }
-                    }
+                    profileDestinations(navController)
                     composable(
                         route = Screen.Search.route,
                         arguments = listOf(
@@ -504,91 +445,8 @@ fun AppNavGraph(
                     ) {
                         AddFriendScreen(navController)
                     }
-                    composable(
-                        route = Screen.CreateGroup.route,
-                        enterTransition = {
-                            slideInHorizontally(animationSpec = tween(280), initialOffsetX = { it })
-                        },
-                        exitTransition = {
-                            slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { it })
-                        },
-                        popEnterTransition = {
-                            slideInHorizontally(animationSpec = tween(280), initialOffsetX = { -it })
-                        },
-                        popExitTransition = {
-                            slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { it })
-                        },
-                    ) {
-                        CreateGroupScreen(navController)
-                    }
-                    composable(
-                        route = Screen.GroupList.route,
-                        enterTransition = {
-                            slideInHorizontally(animationSpec = tween(280), initialOffsetX = { it })
-                        },
-                        exitTransition = {
-                            slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { it })
-                        },
-                        popEnterTransition = {
-                            slideInHorizontally(animationSpec = tween(280), initialOffsetX = { -it })
-                        },
-                        popExitTransition = {
-                            slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { it })
-                        },
-                    ) {
-                        GroupListScreen(navController)
-                    }
-                    composable(
-                        route = Screen.GroupManage.ROUTE,
-                        arguments = listOf(navArgument("groupId") { type = NavType.StringType }),
-                        enterTransition = {
-                            slideInHorizontally(animationSpec = tween(280), initialOffsetX = { it })
-                        },
-                        exitTransition = {
-                            slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { it })
-                        },
-                        popEnterTransition = {
-                            slideInHorizontally(animationSpec = tween(280), initialOffsetX = { -it })
-                        },
-                        popExitTransition = {
-                            slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { it })
-                        },
-                    ) { backStackEntry ->
-                        val groupId = backStackEntry.arguments?.getString("groupId") ?: return@composable
-                        GroupManageScreen(groupId = groupId, navController = navController)
-                    }
+                    chatDestinations(navController)
                     composable(Screen.BrowseHistory.route) { BrowseHistoryScreen(navController) }
-                    composable(
-                        route = Screen.FollowList.ROUTE,
-                        arguments = listOf(
-                            navArgument("userId") { type = NavType.LongType },
-                            navArgument("tab") {
-                                type = NavType.StringType
-                                defaultValue = Screen.FollowList.TAB_FOLLOWING
-                            },
-                        ),
-                        enterTransition = {
-                            if (SwipeBackNavState.suppressForwardEnter) {
-                                EnterTransition.None
-                            } else {
-                                slideInHorizontally(initialOffsetX = { it })
-                            }
-                        },
-                        popEnterTransition = {
-                            if (SwipeBackNavState.suppressPopAnim) EnterTransition.None
-                            else slideInHorizontally(
-                                animationSpec = tween(220),
-                                initialOffsetX = { -it / 4 })
-                        },
-                        popExitTransition = {
-                            if (SwipeBackNavState.suppressPopAnim) ExitTransition.None
-                            else slideOutHorizontally(
-                                animationSpec = tween(220),
-                                targetOffsetX = { it })
-                        },
-                    ) {
-                        FollowListScreen(navController)
-                    }
                     composable(
                         route = Screen.NotificationList.ROUTE,
                         arguments = listOf(
@@ -635,90 +493,11 @@ fun AppNavGraph(
                             slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { -it })
                         },
                     ) { AiChatScreen() }
-                    composable(
-                        route = Screen.ImChat.ROUTE,
-                        arguments = listOf(navArgument("conversationId") { type = NavType.StringType }),
-                        enterTransition = {
-                            slideInHorizontally(animationSpec = tween(280), initialOffsetX = { it })
-                        },
-                        exitTransition = { ExitTransition.None },
-                        popEnterTransition = { EnterTransition.None },
-                        popExitTransition = {
-                            slideOutHorizontally(animationSpec = tween(280), targetOffsetX = { it })
-                        },
-                    ) { backStackEntry ->
-                        val conversationId =
-                            backStackEntry.arguments?.getString("conversationId") ?: return@composable
-                        ChatScreen(
-                            conversationId = conversationId,
-                            onBack = { navController.popBackStack() },
-                            navController = navController,
-                        )
-                    }
                     composable(Screen.CommentPhotoPicker.route) {
                         CommentPhotoPickerScreen(navController)
                     }
-                    composable(
-                        route = Screen.Detail.ROUTE,
-                        arguments = listOf(navArgument("noteId") { type = NavType.StringType })
-                    ) { backStackEntry ->
-                        ScrimBox(backStackEntry.id) {
-                            DetailScreen(
-                                navController = navController,
-                                noteId = backStackEntry.arguments?.getString("noteId") ?: ""
-                            )
-                        }
-                    }
-                    // 发布流程嵌套图，共享viewmodel
-                    navigation(
-                        startDestination = Screen.PhotoPicker.route,
-                        route = Screen.Publish.route,
-                    ) {
-                        composable(
-                            route = Screen.PhotoPicker.ROUTE,
-                            arguments = listOf(
-                                navArgument(Screen.PhotoPicker.ARG_REPLACE) {
-                                    type = NavType.BoolType
-                                    defaultValue = false
-                                },
-                            ),
-                        ) { entry ->
-                            val parentEntry = remember(entry) {
-                                navController.getBackStackEntry(Screen.Publish.route)
-                            }
-                            val viewModel: PublishViewModel = hiltViewModel(parentEntry)
-                            val videoViewModel: VideoPublishViewModel = hiltViewModel(parentEntry)
-                            val replaceMode =
-                                entry.arguments?.getBoolean(Screen.PhotoPicker.ARG_REPLACE) ?: false
-                            PhotoPickerScreen(
-                                navController = navController,
-                                viewModel = viewModel,
-                                videoViewModel = videoViewModel,
-                                replaceMode = replaceMode,
-                            )
-                        }// 生命周期与整个发布流程绑定
-                        composable(Screen.NotePublish.route) { entry ->
-                            val parentEntry = remember(entry) {
-                                navController.getBackStackEntry(Screen.Publish.route)
-                            }
-                            val viewModel: PublishViewModel = hiltViewModel(parentEntry)
-                            PublishScreen(navController = navController, viewModel = viewModel)
-                        }
-                        composable(Screen.VideoPublish.route) { entry ->
-                            val parentEntry = remember(entry) {
-                                navController.getBackStackEntry(Screen.Publish.route)
-                            }
-                            val videoViewModel: VideoPublishViewModel = hiltViewModel(parentEntry)
-                            VideoPublishScreen(navController = navController, viewModel = videoViewModel)
-                        }
-                        composable(Screen.CoverPicker.route) { entry ->
-                            val parentEntry = remember(entry) {
-                                navController.getBackStackEntry(Screen.Publish.route)
-                            }
-                            val videoViewModel: VideoPublishViewModel = hiltViewModel(parentEntry)
-                            CoverPickerScreen(navController = navController, viewModel = videoViewModel)
-                        }
-                    }
+                    noteDetailDestination(navController)
+                    publishGraph(navController, onPublished = navController::returnToHomeAfterPublish)
                 }
             }
         }
