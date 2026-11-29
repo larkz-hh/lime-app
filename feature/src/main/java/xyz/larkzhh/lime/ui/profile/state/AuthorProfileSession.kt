@@ -17,6 +17,7 @@ class AuthorProfileSession(
     var headerOffsetPx: Float = 0f// header折叠偏移量
     val tabScroll: MutableMap<Int, Pair<Int, Int>> = mutableMapOf()// 滚动位置
     var backgroundDominantRgb: Int? = null
+    var backgroundColorSource: String? = null
     // 头部、Tab栏、顶栏的测量高度
     var headerHeightPx: Int = 0
     var tabBarHeightPx: Int = 0

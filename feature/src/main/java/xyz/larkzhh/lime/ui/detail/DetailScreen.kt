@@ -64,8 +64,9 @@ import xyz.larkzhh.lime.domain.model.toFollowActionState
 import xyz.larkzhh.lime.ui.components.LoginGate
 import xyz.larkzhh.lime.navigation.state.PendingNoteEdit
 import xyz.larkzhh.lime.navigation.route.Screen
-import xyz.larkzhh.swipeback.SwipeBackScaffold
+import xyz.larkzhh.lime.ui.profile.AuthorSwipeScaffold
 import xyz.larkzhh.lime.navigation.route.navigateToUserProfile
+import xyz.larkzhh.lime.navigation.route.openAuthorFromSwipe
 import xyz.larkzhh.lime.navigation.state.PendingChatStore
 import xyz.larkzhh.lime.ui.comment.components.CommentInputSheet
 import xyz.larkzhh.lime.ui.components.ErrorState
@@ -170,7 +171,6 @@ fun DetailScreen(
         if (id == selfUserId) null else relations[id]?.toFollowActionState() ?: FollowActionState.Follow
     }
     val sessionHost: AuthorSessionHost = hiltViewModel()
-    val authorSession = authorId?.let { id -> remember(id) { sessionHost.ensure(id) } }// 绑定作者主页会话
     val prevEntry = navController.previousBackStackEntry// 作者主页为详情页的上一页，关闭左滑前进预览
     val authorAlreadyInStack = authorId != null && when (prevEntry?.destination?.route) {
         Screen.Profile.route -> selfUserId != null && authorId == selfUserId
@@ -178,27 +178,21 @@ fun DetailScreen(
         else -> false
     }
 
-    SwipeBackScaffold(
+    AuthorSwipeScaffold(
+        authorId = authorId.takeUnless { authorAlreadyInStack },
         backEnabled = navController.previousBackStackEntry != null,
         revealEntryId = { navController.previousBackStackEntry?.id },
-        forwardPeek = if (authorAlreadyInStack) null else authorId?.let { id ->
-            authorSession?.let { session ->
-                {
-                    ProfileScreen(
-                        navController = navController,
-                        userId = id,
-                        viewModel = session.profileViewModel,
-                        notesViewModel = session.notesViewModel,
-                        session = session,
-                    )
-                }
-            }
+        authorPage = { id ->
+            val session = remember(id) { sessionHost.ensure(id) }
+            ProfileScreen(
+                navController = navController,
+                userId = id,
+                viewModel = session.profileViewModel,
+                notesViewModel = session.notesViewModel,
+                session = session,
+            )
         },
-        onCommitForward = {
-            if (authorId != null) {
-                navController.navigateToUserProfile(authorId, selfUserId, suppressEnterAnimation = true)
-            }
-        },
+        onOpenAuthor = navController::openAuthorFromSwipe,
     ) {
     Box(
         modifier = Modifier

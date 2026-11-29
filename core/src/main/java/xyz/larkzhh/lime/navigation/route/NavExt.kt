@@ -1,7 +1,27 @@
 package xyz.larkzhh.lime.navigation.route
 
 import androidx.navigation.NavHostController
+import androidx.navigation.NavBackStackEntry
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import xyz.larkzhh.swipeback.SwipeBackNavState
+
+private const val AUTHOR_FRAME_DRAWN = "author_swipe_frame_drawn"
+
+/** 保留笔记上的预览，直到新栈条目画出首帧，或用户提前离开该条目 */
+suspend fun NavHostController.openAuthorFromSwipe(userId: Long) {
+    SwipeBackNavState.suppressForwardEnter = true
+    navigate(Screen.UserProfile.createRoute(userId)) { launchSingleTop = true }
+    val author = currentBackStackEntry ?: return
+    val drawn = author.savedStateHandle.getStateFlow(AUTHOR_FRAME_DRAWN, false)
+    combine(drawn, currentBackStackEntryFlow) { ready, current -> ready || current !== author }.first { it }
+}
+
+fun NavBackStackEntry.markAuthorFrameDrawn() {
+    if (savedStateHandle.get<Boolean>(AUTHOR_FRAME_DRAWN) == false) {
+        savedStateHandle[AUTHOR_FRAME_DRAWN] = true
+    }
+}
 
 /**
  * 导航到指定用户主页。

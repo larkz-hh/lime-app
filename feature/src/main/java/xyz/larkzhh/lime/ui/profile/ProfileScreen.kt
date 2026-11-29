@@ -108,6 +108,12 @@ private enum class ProfileTab(@StringRes val labelRes: Int) {
     Favorites(R.string.profile_tab_favorites),
 }
 
+private fun ProfileNotesViewModel.pagerFor(tab: ProfileTab) = when (tab) {
+    ProfileTab.Notes -> notesPager
+    ProfileTab.Likes -> likesPager
+    ProfileTab.Favorites -> favoritesPager
+}
+
 @Composable
 fun ProfileScreen(
     navController: NavHostController,
@@ -135,9 +141,6 @@ fun ProfileScreen(
     var avatarPreviewUrl by remember { mutableStateOf<String?>(null) }// 他人头像全屏预览
 
     val likeState by notesViewModel.likeState.collectAsStateWithLifecycle()
-    val notesPagingItems = notesViewModel.notesPager.collectAsLazyPagingItems()
-    val likesPagingItems = notesViewModel.likesPager.collectAsLazyPagingItems()
-    val favoritesPagingItems = notesViewModel.favoritesPager.collectAsLazyPagingItems()
 
     /// 本人三个tab，他人按隐私过滤
     val tabKinds = remember(user, isSelf) {
@@ -279,16 +282,17 @@ fun ProfileScreen(
 
     // 背景图主色提取
     val backgroundUrl = (uiState as? ProfileUiState.Success)?.user?.backgroundImage
-    // 主色存进会话
-    var dominantColor by remember {
-        mutableStateOf(session?.backgroundDominantRgb?.let { Color(it) } ?: Color.Black)
+    val colorSource = backgroundUrl ?: "android.resource://${context.packageName}/${R.drawable.bg}"
+    val cachedRgb = session?.takeIf { it.backgroundColorSource == colorSource }?.backgroundDominantRgb
+    var dominantColor by remember(colorSource, session) {
+        mutableStateOf(cachedRgb?.let { Color(it) } ?: Color.Black)
     }
-    LaunchedEffect(backgroundUrl) {
-        val source = backgroundUrl
-            ?: "android.resource://${context.packageName}/${R.drawable.bg}"
-        val rgb = extractGradientColor(context, source)
-        dominantColor = if (rgb != null) Color(rgb) else Color.Black
-        if (rgb != null && backgroundUrl != null) session?.backgroundDominantRgb = rgb
+    LaunchedEffect(colorSource, session) {
+        if (cachedRgb != null) return@LaunchedEffect
+        val rgb = extractGradientColor(context, colorSource) ?: return@LaunchedEffect
+        dominantColor = Color(rgb)
+        session?.backgroundColorSource = colorSource
+        session?.backgroundDominantRgb = rgb
     }
     val gradientEndColor = dominantColor.copy(alpha = 0.95f)
 
@@ -332,21 +336,12 @@ fun ProfileScreen(
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
         val currentTab = tabKinds.getOrNull(pagerState.currentPage) ?: ProfileTab.Notes
-        val currentIsRefreshing = when (currentTab) {
-            ProfileTab.Notes -> notesPagingItems.loadState.refresh is LoadState.Loading
-            ProfileTab.Likes -> likesPagingItems.loadState.refresh is LoadState.Loading
-            ProfileTab.Favorites -> favoritesPagingItems.loadState.refresh is LoadState.Loading
-        }
-        // 根据tab页选择刷新方法
-        val onRefresh: () -> Unit = when (currentTab) {
-            ProfileTab.Notes -> notesPagingItems::refresh
-            ProfileTab.Likes -> likesPagingItems::refresh
-            ProfileTab.Favorites -> favoritesPagingItems::refresh
-        }
+        val currentItems = notesViewModel.pagerFor(currentTab).collectAsLazyPagingItems()
+        val currentIsRefreshing = currentItems.loadState.refresh is LoadState.Loading
         val refreshState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = currentIsRefreshing,
-            onRefresh = onRefresh,
+            onRefresh = currentItems::refresh,
             state = refreshState,
             modifier = Modifier.fillMaxSize(),
             indicator = {
@@ -387,36 +382,27 @@ fun ProfileScreen(
             if (tabKinds.isNotEmpty()) {
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.padding(top = stickyTabBarBottomDp).fillMaxSize().clip(RectangleShape),
-                    beyondViewportPageCount = 1,
+                    modifier = Modifier
+                        .padding(top = stickyTabBarBottomDp)
+                        .fillMaxSize()
+                        .clip(RectangleShape),
                 ) { page ->
-                    when (tabKinds.getOrNull(page)) {
-                        ProfileTab.Notes -> TabPage(
-                            pagingItems = notesPagingItems,
-                            likeState = likeState,
-                            contentPaddingTop = relativeContentPaddingTop,
-                            navController = navController,
-                            onLikeToggle = notesViewModel::toggleLike,
-                            state = notesScrollState,
-                        )
-                        ProfileTab.Likes -> TabPage(
-                            pagingItems = likesPagingItems,
-                            likeState = likeState,
-                            contentPaddingTop = relativeContentPaddingTop,
-                            navController = navController,
-                            onLikeToggle = notesViewModel::toggleLike,
-                            state = likesScrollState,
-                        )
-                        ProfileTab.Favorites -> TabPage(
-                            pagingItems = favoritesPagingItems,
-                            likeState = likeState,
-                            contentPaddingTop = relativeContentPaddingTop,
-                            navController = navController,
-                            onLikeToggle = notesViewModel::toggleLike,
-                            state = favoritesScrollState,
-                        )
-                        null -> Unit
-                    }
+                    val tab = tabKinds[page]
+                    val items =
+                        if (tab == currentTab) currentItems else notesViewModel.pagerFor(tab)
+                            .collectAsLazyPagingItems()
+                    TabPage(
+                        pagingItems = items,
+                        likeState = likeState,
+                        contentPaddingTop = relativeContentPaddingTop,
+                        navController = navController,
+                        onLikeToggle = notesViewModel::toggleLike,
+                        state = when (tab) {
+                            ProfileTab.Notes -> notesScrollState
+                            ProfileTab.Likes -> likesScrollState
+                            ProfileTab.Favorites -> favoritesScrollState
+                        },
+                    )
                 }
             } else {
                 Box(
@@ -508,7 +494,11 @@ fun ProfileScreen(
                         .onSizeChanged { tabBarHeightPx = it.height }
                         .offset { IntOffset(0, tabBarTopPx.roundToInt()) }
                         .then(
-                            if (!isSticky) Modifier.shadow(elevation = 4.dp, shape = tabShape, clip = false)
+                            if (!isSticky) Modifier.shadow(
+                                elevation = 4.dp,
+                                shape = tabShape,
+                                clip = false
+                            )
                             else Modifier
                         )
                         .clip(tabShape)
@@ -600,7 +590,9 @@ private fun TabPage(
 ) {
     val context = LocalContext.current
     val refreshState = pagingItems.loadState.refresh
-    val stateModifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)
+    val stateModifier = Modifier
+        .fillMaxSize()
+        .background(MaterialTheme.colorScheme.surfaceVariant)
 
     when (refreshState) {
         // 无缓存首屏加载

@@ -93,8 +93,9 @@ import xyz.larkzhh.lime.domain.model.FollowActionState
 import xyz.larkzhh.lime.domain.model.toFollowActionState
 import xyz.larkzhh.lime.navigation.state.PendingNoteEdit
 import xyz.larkzhh.lime.navigation.route.Screen
-import xyz.larkzhh.swipeback.SwipeBackScaffold
+import xyz.larkzhh.lime.ui.profile.AuthorSwipeScaffold
 import xyz.larkzhh.lime.navigation.route.navigateToUserProfile
+import xyz.larkzhh.lime.navigation.route.openAuthorFromSwipe
 import xyz.larkzhh.lime.ui.comment.components.CommentInputSheet
 import xyz.larkzhh.lime.ui.video.components.ExpandableText
 import xyz.larkzhh.lime.ui.video.components.DanmakuInputSheet
@@ -344,7 +345,10 @@ private fun VideoFeedContent(
     }
 
     val sessionHost: AuthorSessionHost = hiltViewModel()
-    val authorSession = authorId?.let { id -> remember(id) { sessionHost.ensure(id) } }// 绑定作者主页会话
+    val settledAuthorId = uiState.items.getOrNull(pagerState.settledPage)?.author?.id
+    LaunchedEffect(settledAuthorId) {
+        settledAuthorId?.let(sessionHost::ensure)
+    }
 
     val prevEntry = navController.previousBackStackEntry
     val authorAlreadyInStack = authorId != null && when (prevEntry?.destination?.route) {
@@ -363,28 +367,24 @@ private fun VideoFeedContent(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        SwipeBackScaffold(
+        AuthorSwipeScaffold(
+            authorId = settledAuthorId.takeUnless {
+                authorAlreadyInStack || bottomOverlayVisible || scrubbing || uiState.fullscreen || pagerState.isScrollInProgress
+            },
             backEnabled = !showCommentDrawer && navController.previousBackStackEntry != null,
             revealEntryId = { navController.previousBackStackEntry?.id },
             excludeRegion = { pos, size -> size.height > 0 && pos.y >= size.height * 0.72f },
-            forwardPeek = if (showCommentDrawer || authorAlreadyInStack) null else authorId?.let { id ->
-                authorSession?.let { session ->
-                    {
-                        ProfileScreen(
-                            navController = navController,
-                            userId = id,
-                            viewModel = session.profileViewModel,
-                            notesViewModel = session.notesViewModel,
-                            session = session,
-                        )
-                    }
-                }
+            authorPage = { id ->
+                val session = remember(id) { sessionHost.ensure(id) }
+                ProfileScreen(
+                    navController = navController,
+                    userId = id,
+                    viewModel = session.profileViewModel,
+                    notesViewModel = session.notesViewModel,
+                    session = session,
+                )
             },
-            onCommitForward = {
-                if (authorId != null) {
-                    navController.navigateToUserProfile(authorId, selfUserId, suppressEnterAnimation = true)
-                }
-            },
+            onOpenAuthor = navController::openAuthorFromSwipe,
         ) {
             VerticalPager(
                 state = pagerState,
