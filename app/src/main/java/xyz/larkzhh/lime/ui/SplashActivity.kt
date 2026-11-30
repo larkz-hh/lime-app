@@ -107,7 +107,6 @@ private fun SplashContent() {
             logoAlpha.animateTo(1f, tween(100))
             logoScale.animateTo(1.25f, tween(100, easing = LinearOutSlowInEasing))
             logoScale.animateTo(1f, spring(dampingRatio = 0.35f, stiffness = 260f))
-            delay(650.milliseconds)
             gotoMain()
         }
     }
